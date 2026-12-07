@@ -1,0 +1,428 @@
+/* The shopping list: add bar, aisles, items, import, aisles settings. The shell is styles.css. */
+
+.list-page {
+  max-width: 760px;
+  gap: 14px;
+  /* Room for the toast over the last items, and the phone's home bar. */
+  padding-bottom: calc(96px + env(safe-area-inset-bottom));
+}
+
+.show-mobile {
+  display: none;
+}
+@media (max-width: 760px) {
+  .hide-mobile {
+    display: none;
+  }
+  .show-mobile {
+    display: inline-flex;
+  }
+}
+
+/* ---------- Add bar ---------- */
+
+.add-bar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  margin: -24px -8px 0;
+  padding: 16px 8px 8px;
+  background: var(--bg);
+}
+.add-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 6px 0 12px;
+  height: 44px;
+  border-radius: 10px;
+  background: var(--bg-input);
+  border: 1px solid transparent;
+}
+.add-field:focus-within {
+  border-color: var(--primary);
+  background: var(--bg-elevated);
+}
+.add-field > svg {
+  color: var(--text-muted);
+  flex: none;
+}
+.add-field input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: none;
+  background: none;
+  outline: none;
+  font-size: 15px;
+}
+.add-field .primary-button {
+  height: 32px;
+}
+
+.aisle-picker {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  max-width: 190px;
+  height: 30px;
+  padding: 0 8px;
+  border-radius: 6px;
+  background: var(--hover);
+  font-size: 12px;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  cursor: pointer;
+  flex: none;
+}
+.aisle-picker.guessed {
+  color: var(--text-muted);
+}
+.aisle-picker-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* The native select over the label: the phone's own picker opens. */
+.aisle-picker select {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+  height: 100%;
+}
+
+.suggestions {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 4px;
+  border-radius: 10px;
+  background: var(--bg-elevated);
+  box-shadow: var(--shadow);
+  position: absolute;
+  left: 8px;
+  right: 8px;
+}
+.suggestions button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  font-size: 14px;
+  text-align: left;
+}
+.suggestions button:hover,
+.suggestions button.active {
+  background: var(--hover);
+}
+.suggestions .muted {
+  margin-left: auto;
+}
+.suggestion-emoji {
+  width: 20px;
+  text-align: center;
+}
+
+.list-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-muted);
+}
+.list-search .text-field {
+  flex: 1;
+}
+
+.list-summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.list-nothing {
+  padding: 24px 0;
+  text-align: center;
+}
+.empty-state.compact {
+  padding: 24px 16px;
+}
+
+/* ---------- Aisles and items ---------- */
+
+.aisle-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  padding: 0 4px 6px;
+  border-bottom: 1px solid var(--border-strong);
+}
+.aisle-title .link-button,
+.aisle-title .text-button {
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 500;
+}
+.aisle-emoji {
+  font-size: 16px;
+  text-transform: none;
+}
+.aisle-count {
+  font-weight: 500;
+  color: var(--text-faint);
+}
+
+.items {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.item {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  border-bottom: 1px solid var(--border);
+}
+.item-toggle {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 4px;
+  min-height: 48px;
+  text-align: left;
+  border-radius: 6px;
+  -webkit-tap-highlight-color: transparent;
+}
+.item-toggle:hover {
+  background: var(--hover);
+}
+.item-box {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2px solid var(--border-strong);
+  display: grid;
+  place-items: center;
+  color: var(--on-primary);
+  transition:
+    background 120ms,
+    border-color 120ms;
+}
+.item-toggle:hover .item-box {
+  border-color: var(--brand);
+}
+.item.checked .item-box {
+  background: var(--brand);
+  border-color: var(--brand);
+}
+.item-text {
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+.item-name {
+  font-size: 15px;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+.item-qty {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--brand);
+  white-space: nowrap;
+}
+.item-details {
+  font-size: 12px;
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.item.checked .item-name {
+  color: var(--text-faint);
+  text-decoration: line-through;
+}
+.item.checked .item-qty,
+.item.checked .item-details {
+  color: var(--text-faint);
+}
+.item-action {
+  color: var(--text-faint);
+}
+@media (hover: hover) {
+  .item-action {
+    opacity: 0;
+  }
+  .item:hover .item-action,
+  .item-action:focus-visible {
+    opacity: 1;
+  }
+}
+
+.basket .aisle-title {
+  flex-wrap: wrap;
+}
+.basket-clear-hidden {
+  justify-self: center;
+  margin: 0 auto;
+}
+
+/* ---------- Sync, toast ---------- */
+
+.sync-button {
+  height: var(--control-h);
+  min-width: var(--control-h);
+  padding: 0 8px;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+.sync-button:hover {
+  background: var(--hover);
+}
+.sync-button.offline {
+  color: var(--warning);
+  background: color-mix(in srgb, var(--warning) 12%, transparent);
+}
+.sync-count {
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--warning);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+  display: grid;
+  place-items: center;
+}
+
+.toast {
+  bottom: calc(24px + env(safe-area-inset-bottom));
+}
+.toast-action {
+  font-weight: 600;
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.row-emoji {
+  width: 16px;
+  text-align: center;
+  font-size: 14px;
+  line-height: 1;
+}
+
+/* ---------- Import ---------- */
+
+.dialog textarea.import-text {
+  height: auto;
+  padding: 8px;
+  resize: vertical;
+  font-family: inherit;
+  line-height: 1.5;
+}
+.import-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.import-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+  max-height: 52vh;
+  overflow-y: auto;
+}
+.import-heading {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+  padding: 8px 2px 2px;
+}
+.import-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 6px 2px;
+  border-bottom: 1px solid var(--border);
+}
+.import-row > input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  margin-top: 6px;
+  accent-color: var(--brand);
+  flex: none;
+}
+.import-row.off .import-fields {
+  opacity: 0.45;
+}
+.import-fields {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 90px minmax(0, 150px);
+  gap: 6px;
+}
+.import-hint {
+  grid-column: 1 / -1;
+}
+@media (max-width: 560px) {
+  .import-fields {
+    grid-template-columns: minmax(0, 1fr) 80px;
+  }
+  .import-aisle {
+    grid-column: 1 / -1;
+  }
+}
+
+/* ---------- Settings → Aisles ---------- */
+
+.aisle-edit {
+  gap: 6px;
+}
+.aisle-emoji-field {
+  width: 44px;
+  text-align: center;
+  flex: none;
+}
+.aisle-name-field {
+  flex: 1;
+}
+@media (max-width: 760px) {
+  .aisle-edit {
+    flex-wrap: wrap;
+  }
+  .aisle-name-field {
+    flex-basis: calc(100% - 60px);
+  }
+}
+
+/* Phones: bigger targets, the field at thumb height. */
+@media (max-width: 760px) {
+  .add-bar {
+    margin: -16px -8px 0;
+    padding-top: 12px;
+  }
+  .item-name {
+    font-size: 16px;
+  }
+}

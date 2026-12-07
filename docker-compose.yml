@@ -1,0 +1,32 @@
+services:
+  basket:
+    image: ghcr.io/lucascrmt/basket:latest
+    build: .
+    env_file: server/.env
+    environment:
+      DATABASE_URL: postgres://basket:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@basket-db:5432/basket
+      DATABASE_POOL_MAX: "10"
+    ports:
+      - "8793:8793"
+    depends_on:
+      basket-db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  basket-db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: basket
+      POSTGRES_USER: basket
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - basket-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U basket -d basket"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  basket-db:
