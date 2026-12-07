@@ -1,17 +1,19 @@
-import { useCallback, useEffect, useState } from "react";
-import { api, ApiError, type Item, type Me, type ServerInfo } from "./lib/api";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { api, ApiError, type Item, type Me, type ServerInfo, type ShoppingList } from "./lib/api";
 import { AppContext, type AppContextValue, type ImportRequest, type SettingsPage } from "./lib/app";
 import { MOBILE_QUERY, invalidate, useApi, useMediaQuery } from "./lib/hooks";
 import { useRouter } from "./lib/router";
 import { SettingsProvider, useSettings } from "./lib/settings";
 import { resetStore, setMe as setStoreMe, startSync, useList } from "./lib/store";
 import { takeIncomingImport } from "./lib/incoming";
+import { scoped } from "./lib/list";
 import { ToastProvider } from "./components/common";
 import { Sidebar } from "./components/Sidebar";
 import { SignIn } from "./components/SignIn";
 import { ListPage } from "./components/ListPage";
 import { ItemDialog } from "./components/ItemDialog";
 import { ImportDialog } from "./components/ImportDialog";
+import { ListDialog } from "./components/ListDialog";
 import { SettingsDialog } from "./components/SettingsDialog";
 import { usePrefsSync } from "./lib/prefs";
 
@@ -19,6 +21,16 @@ import { usePrefsSync } from "./lib/prefs";
 const incoming = takeIncomingImport();
 
 const ME_KEY = "basket.me";
+
+// A new import (Cooking handing over another recipe) restarts the import dialog.
+const importKeys = new WeakMap<object, number>();
+let lastImportKey = 0;
+function importKey(request: object): number {
+  if (!importKeys.has(request)) importKeys.set(request, ++lastImportKey);
+  return importKeys.get(request)!;
+}
+/** The list last shown on this device. */
+const CURRENT_KEY = "basket.currentList";
 
 export default function App() {
   return (
@@ -96,7 +108,22 @@ function Shell({ me, setMe, onSignedOut }: { me: Me; setMe: (me: Me) => void; on
   const router = useRouter();
   const mobile = useMediaQuery(MOBILE_QUERY);
   const [drawer, setDrawer] = useState(false);
-  const { list, status } = useList();
+  const { list: state, status } = useList();
+  const lists = useMemo(() => state?.lists ?? [], [state]);
+  const [currentId, setCurrentId] = useState(() => localStorage.getItem(CURRENT_KEY));
+  // The one chosen, else the first (the chosen one was deleted, or this device never chose).
+  const currentList = lists.find((l) => l.id === currentId) ?? lists[0] ?? null;
+  const list = useMemo(() => (state ? scoped(state, currentList?.id ?? null) : null), [state, currentList?.id]);
+  const setCurrentList = useCallback((id: string) => {
+    setCurrentId(id);
+    try {
+      localStorage.setItem(CURRENT_KEY, id);
+    } catch {
+      // Then it's only for this visit.
+    }
+  }, []);
+  // undefined: closed; null: a new list.
+  const [listDialog, setListDialog] = useState<ShoppingList | null | undefined>(undefined);
   // The installed app's "Paste a list" shortcut opens /?paste=1.
   const [importing, setImporting] = useState<ImportRequest | null>(() => incoming ?? (router.query.paste ? { lines: [] } : null));
   useEffect(() => {
@@ -120,7 +147,7 @@ function Shell({ me, setMe, onSignedOut }: { me: Me; setMe: (me: Me) => void; on
   useWakeLock(settings.keepAwake);
 
   // Close the drawer when the filter changes on phones.
-  useEffect(() => setDrawer(false), [router.query.aisle, router.query.kind]);
+  useEffect(() => setDrawer(false), [router.query.aisle, router.query.kind, currentList?.id]);
 
   const sidebarVisible = mobile ? drawer : settings.sidebar;
   const toggleSidebar = () => (mobile ? setDrawer((d) => !d) : update({ sidebar: !settings.sidebar }));
@@ -130,6 +157,11 @@ function Shell({ me, setMe, onSignedOut }: { me: Me; setMe: (me: Me) => void; on
     setMe,
     server,
     list,
+    state,
+    lists,
+    currentList,
+    setCurrentList,
+    editList: setListDialog,
     sync: status,
     query: router.query,
     setQuery: router.setQuery,
@@ -178,7 +210,7 @@ function Shell({ me, setMe, onSignedOut }: { me: Me; setMe: (me: Me) => void; on
         setSettingsPage((p) => p ?? "profile");
         return;
       }
-      if (ctrl || e.altKey || inField || settingsPage || importing || editing) return;
+      if (ctrl || e.altKey || inField || settingsPage || importing || editing || listDialog !== undefined) return;
       if (document.querySelector(".dialog-backdrop, .picker")) return;
 
       if (k === "\\") toggleSidebar();
@@ -205,7 +237,8 @@ function Shell({ me, setMe, onSignedOut }: { me: Me; setMe: (me: Me) => void; on
           <ListPage />
         </main>
       </div>
-      {importing && <ImportDialog request={importing} onClose={() => setImporting(null)} />}
+      {importing && <ImportDialog key={importKey(importing)} request={importing} onClose={() => setImporting(null)} />}
+      {listDialog !== undefined && <ListDialog list={listDialog} onClose={() => setListDialog(undefined)} />}
       {editing && <ItemDialog item={editing} onClose={() => setEditing(null)} />}
       {settingsPage && <SettingsDialog page={settingsPage} onClose={() => setSettingsPage(null)} />}
     </AppContext.Provider>

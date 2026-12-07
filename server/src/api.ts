@@ -1,4 +1,4 @@
-// The signed-in app's API: the shopping list, its aisles, profile, sessions, admin.
+// The signed-in app's API: the shopping lists and who shares them, the aisles, profile, sessions, admin.
 
 import { Hono } from "hono";
 import { sql } from "./db.ts";
@@ -8,24 +8,60 @@ import { sha256 } from "./crypto.ts";
 import { HttpError, bad, body, rateLimit, str } from "./http.ts";
 import { RELEASES_URL, updateStatus } from "./updates.ts";
 import { USERNAME, getUser, meView } from "./users.ts";
-import { applyOps, createCategory, deleteCategory, forgetKnown, listState, reorderCategories, updateCategory } from "./list.ts";
+import {
+  applyOps,
+  createCategory,
+  createList,
+  deleteCategory,
+  deleteList,
+  forgetKnown,
+  leaveAllLists,
+  leaveList,
+  listState,
+  people,
+  reorderCategories,
+  updateCategory,
+  updateList,
+} from "./list.ts";
 
 export const api = new Hono<AppEnv>();
 api.use("*", requireUser);
 
 // --- The list ---
 
-/** The whole list; `?rev=N` answers `{ unchanged: true }` when nothing changed since revision N. */
+/** The user's lists; `?rev=N` answers `{ unchanged: true }` when nothing changed since revision N. */
 api.get("/list", async (c) => {
   const rev = Number(c.req.query("rev"));
-  return c.json(await listState(Number.isFinite(rev) && rev > 0 ? rev : undefined));
+  return c.json(await listState(c.get("user"), Number.isFinite(rev) && rev > 0 ? rev : undefined));
 });
 
 /** A batch of changes made in the app (possibly offline), applied in order; answers the new list. */
 api.post("/list/ops", async (c) => c.json(await applyOps(c.get("user"), (await body(c)).ops)));
 
-api.delete("/known/:key", async (c) => {
-  await forgetKnown(c.req.param("key"));
+api.delete("/known/:listId/:key", async (c) => {
+  await forgetKnown(c.get("user"), c.req.param("listId"), c.req.param("key"));
+  return c.json({ ok: true });
+});
+
+// --- Lists ---
+
+/** Who a list can be shared with. */
+api.get("/people", async (c) => c.json(await people()));
+
+api.post("/lists", async (c) => c.json({ id: await createList(c.get("user"), await body(c)) }));
+
+api.patch("/lists/:id", async (c) => {
+  await updateList(c.get("user"), c.req.param("id"), await body(c));
+  return c.json({ ok: true });
+});
+
+api.delete("/lists/:id", async (c) => {
+  await deleteList(c.get("user"), c.req.param("id"));
+  return c.json({ ok: true });
+});
+
+api.post("/lists/:id/leave", async (c) => {
+  await leaveList(c.get("user"), c.req.param("id"));
   return c.json({ ok: true });
 });
 
@@ -85,7 +121,8 @@ api.post("/profile/delete-account", async (c) => {
     const [{ count }] = await sql<{ count: number }[]>`SELECT count(*)::int AS count FROM users WHERE is_admin AND id <> ${user.id}`;
     if (count === 0) throw bad("You're the only admin. Make someone else an admin first.");
   }
-  // The items they added stay on the household list.
+  // Their shared lists go on with the other members (the items they added stay on them).
+  await leaveAllLists(user);
   await sql`DELETE FROM users WHERE id = ${user.id}`;
   return c.json({ ok: true });
 });
@@ -173,6 +210,8 @@ admin.patch("/users/:id", async (c) => {
 admin.delete("/users/:id", async (c) => {
   const id = c.req.param("id");
   if (id === c.get("user").id) throw bad("Delete your own account from Settings → Profile");
+  const user = await getUser(id);
+  if (user) await leaveAllLists(user);
   await sql`DELETE FROM users WHERE id = ${id}`;
   return c.json({ ok: true });
 });

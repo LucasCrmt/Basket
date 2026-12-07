@@ -1,7 +1,7 @@
 import { useRef, type CSSProperties, type ReactNode } from "react";
 import { useApp } from "../lib/app";
 import { useSettings } from "../lib/settings";
-import { Apple, Download, House, PanelLeft, Search, ShoppingBasket } from "./icons";
+import { Apple, Download, House, ListIcon, PanelLeft, Plus, Search, ShoppingBasket, Users } from "./icons";
 
 const MIN_W = 200;
 const MAX_W = 480;
@@ -10,7 +10,7 @@ const DEFAULT_W = 248;
 /** Same layout as Cooking's, Calendar's and Notes' sidebars: toggle on top, then the views, then the aisles. */
 export function Sidebar() {
   const { t, settings } = useSettings();
-  const { list, query, setQuery, toggleSidebar, openImport } = useApp();
+  const { list, state, lists, currentList, setCurrentList, editList, query, setQuery, toggleSidebar, openImport } = useApp();
   const left = (list?.items ?? []).filter((i) => !i.checked);
   const cats = list?.categories ?? [];
   const kindOf = (categoryId: string | null) => cats.find((c) => c.id === categoryId)?.kind ?? "other";
@@ -50,6 +50,27 @@ export function Sidebar() {
       </nav>
 
       <div className="sidebar-scroll">
+        <div className="sidebar-group">
+          <div className="sidebar-group-title">{t("lists")}</div>
+          {lists.map((l) =>
+            row(
+              `list-${l.id}`,
+              l.id === currentList?.id,
+              l.members.length > 1 ? <Users /> : <ListIcon />,
+              l.name,
+              (state?.items ?? []).filter((i) => i.listId === l.id && !i.checked).length,
+              () => {
+                setCurrentList(l.id);
+                if (filtered) setQuery({ aisle: undefined, kind: undefined });
+              },
+              l.members.length > 1 ? t("sharedWithNames", { names: l.members.map((m) => m.name).join(", ") }) : l.name,
+            ),
+          )}
+          <button className="sidebar-row add-row" onClick={() => editList(null)}>
+            <Plus />
+            <span className="row-label">{t("newList")}</span>
+          </button>
+        </div>
         <div className="sidebar-group">
           <div className="sidebar-group-title">{t("aisles")}</div>
           {cats.map((c) =>

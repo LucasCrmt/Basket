@@ -29,6 +29,11 @@ export interface View {
   status: SyncStatus;
 }
 
+/** A list saved by the version with a single list is downloaded again. */
+function current(state: ListState | null): ListState | null {
+  return state && Array.isArray(state.lists) ? state : null;
+}
+
 function read<T>(key: string, fallback: T): T {
   try {
     const raw = localStorage.getItem(key);
@@ -47,8 +52,9 @@ function write(key: string, value: unknown) {
   }
 }
 
-let base: ListState | null = read<ListState | null>(BASE_KEY, null);
-let pending: Op[] = read<Op[]>(PENDING_KEY, []);
+let base: ListState | null = current(read<ListState | null>(BASE_KEY, null));
+// Additions saved by the version with a single list don't say which list: they can't be sent.
+let pending: Op[] = read<Op[]>(PENDING_KEY, []).filter((o) => o.op !== "add" || o.listId);
 let status: SyncStatus = { online: navigator.onLine, syncing: false, pending: pending.length, error: null };
 let me: { id: string; name: string } | null = null;
 let view: View = { list: applyAll(base, pending), status };
@@ -69,7 +75,7 @@ function save() {
 function applyAll(state: ListState | null, ops: Op[]): ListState | null {
   if (!state) return null;
   let items = state.items;
-  const known = new Map(state.known.map((k) => [k.key, k]));
+  const known = new Map(state.known.map((k) => [`${k.listId}:${k.key}`, k]));
   const now = new Date().toISOString();
   for (const o of ops) {
     switch (o.op) {
@@ -77,6 +83,7 @@ function applyAll(state: ListState | null, ops: Op[]): ListState | null {
         if (!items.some((i) => i.id === o.id)) {
           const item: Item = {
             id: o.id,
+            listId: o.listId,
             name: o.name,
             quantity: o.quantity ?? "",
             note: o.note ?? "",
@@ -90,19 +97,20 @@ function applyAll(state: ListState | null, ops: Op[]): ListState | null {
             updatedAt: now,
           };
           items = [...items, item];
-          learn(known, item.name, item.categoryId);
+          learn(known, item.listId, item.name, item.categoryId);
         }
         break;
       case "update":
         items = items.map((i) => {
           if (i.id !== o.id) return i;
           const next = { ...i, updatedAt: now };
+          if (o.listId) next.listId = o.listId;
           if (o.name) next.name = o.name;
           if (o.quantity !== undefined) next.quantity = o.quantity;
           if (o.note !== undefined) next.note = o.note;
           if (o.categoryId !== undefined) next.categoryId = o.categoryId;
           if (o.recipes) next.recipes = o.recipes;
-          if (o.name || o.categoryId !== undefined) learn(known, next.name, next.categoryId);
+          if (o.name || o.listId || o.categoryId !== undefined) learn(known, next.listId, next.name, next.categoryId);
           return next;
         });
         break;
@@ -121,11 +129,11 @@ function applyAll(state: ListState | null, ops: Op[]): ListState | null {
   return { ...state, items, known: ops.length ? [...known.values()] : state.known };
 }
 
-function learn(known: Map<string, KnownItem>, name: string, categoryId: string | null) {
+function learn(known: Map<string, KnownItem>, listId: string, name: string, categoryId: string | null) {
   const key = nameKey(name);
   if (!key) return;
-  const prev = known.get(key);
-  known.set(key, { key, name, categoryId, uses: (prev?.uses ?? 0) + 1 });
+  const prev = known.get(`${listId}:${key}`);
+  known.set(`${listId}:${key}`, { listId, key, name, categoryId, uses: (prev?.uses ?? 0) + 1 });
 }
 
 // --- Talking to the server ---
@@ -228,7 +236,7 @@ export function startSync() {
   // Another tab of the app changed the list.
   window.addEventListener("storage", (e) => {
     if (e.key !== BASE_KEY && e.key !== PENDING_KEY) return;
-    base = read<ListState | null>(BASE_KEY, null);
+    base = current(read<ListState | null>(BASE_KEY, null));
     pending = read<Op[]>(PENDING_KEY, []);
     emit();
   });

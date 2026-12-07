@@ -1,4 +1,5 @@
-// Helpers over the list: grouping by aisle, adding (merging with what's already there), filtering.
+// Helpers over the lists: one list's items, grouping by aisle, adding (merging with what's already
+// there), filtering.
 
 import type { Category, Item, KnownItem, ListState } from "./api";
 import { addQuantities, guessCategory, nameKey } from "./parse";
@@ -9,6 +10,11 @@ export interface Group {
   /** The aisle, or null for "Other" (no aisle). */
   category: Category | null;
   items: Item[];
+}
+
+/** One list's items and what was bought before on it (the aisles are everyone's). */
+export function scoped(state: ListState, listId: string | null): ListState {
+  return { ...state, items: state.items.filter((i) => i.listId === listId), known: state.known.filter((k) => k.listId === listId) };
 }
 
 export const knownMap = (list: ListState | null) => new Map<string, KnownItem>((list?.known ?? []).map((k) => [k.key, k]));
@@ -44,11 +50,11 @@ export interface NewItem {
 }
 
 /**
- * Adds items, merging each with the same product already on the list: unticked, its quantities
+ * Adds items to `list` (one list, see `scoped`), merging each with the same product already on the list: unticked, its quantities
  * add up; ticked (bought last time), it comes back unticked with the new quantity.
  * Returns how many were merged.
  */
-export function addItems(list: ListState, items: NewItem[]): { added: number; merged: number } {
+export function addItems(list: ListState, listId: string, items: NewItem[]): { added: number; merged: number } {
   const ops: Op[] = [];
   let merged = 0;
   // Several lines of one import for the same product ("sel" twice) merge too.
@@ -66,8 +72,8 @@ export function addItems(list: ListState, items: NewItem[]): { added: number; me
       current.set(key, { ...existing, quantity, note, recipes, checked: false });
     } else {
       const id = newId();
-      ops.push({ op: "add", id, name: n.name, quantity: n.quantity, note: n.note ?? "", categoryId: n.categoryId, recipes: n.recipe ? [n.recipe] : [] });
-      current.set(key, { id, name: n.name, quantity: n.quantity, note: n.note ?? "", categoryId: n.categoryId, recipes: n.recipe ? [n.recipe] : [], checked: false } as Item);
+      ops.push({ op: "add", id, listId, name: n.name, quantity: n.quantity, note: n.note ?? "", categoryId: n.categoryId, recipes: n.recipe ? [n.recipe] : [] });
+      current.set(key, { id, listId, name: n.name, quantity: n.quantity, note: n.note ?? "", categoryId: n.categoryId, recipes: n.recipe ? [n.recipe] : [], checked: false } as Item);
     }
   }
   change(...ops);

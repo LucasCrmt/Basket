@@ -9,7 +9,7 @@ import { nameKey, parseLine } from "../lib/parse";
 import { useSettings } from "../lib/settings";
 import { change, sync } from "../lib/store";
 import { useToast } from "./common";
-import { Check, CloudCheck, CloudOff, Pencil, Plus, RefreshCw, Search, ShoppingBasket, X } from "./icons";
+import { Check, CloudCheck, CloudOff, Pencil, Plus, RefreshCw, Search, ShoppingBasket, Users, X } from "./icons";
 import { Toolbar } from "./Toolbar";
 
 export function ListPage() {
@@ -21,6 +21,7 @@ export function ListPage() {
     <>
       <Toolbar title={title}>
         <SyncButton />
+        <ShareButton />
       </Toolbar>
       <div className="content">
         <div className="page list-page">
@@ -56,7 +57,7 @@ export function ListPage() {
 /** "Fruits et légumes", "Alimentaire" or "Courses", from the sidebar's filter. */
 function useFilterTitle(): string {
   const { t } = useSettings();
-  const { list, query } = useApp();
+  const { list, query, currentList } = useApp();
   if (query.aisle === "none") return t("noAisle");
   if (query.aisle) {
     const c = list?.categories.find((c) => c.id === query.aisle);
@@ -65,7 +66,7 @@ function useFilterTitle(): string {
   if (query.kind === "food") return t("food");
   if (query.kind === "household") return t("household");
   if (query.kind === "other") return t("otherKind");
-  return t("appName");
+  return currentList?.name ?? t("appName");
 }
 
 function FirstLoad() {
@@ -79,11 +80,26 @@ function FirstLoad() {
   );
 }
 
+/** Who shares the list; opens its settings. */
+function ShareButton() {
+  const { t } = useSettings();
+  const { currentList, editList } = useApp();
+  if (!currentList) return null;
+  const others = currentList.members.length - 1;
+  return (
+    <button className="text-button" title={t("shareList")} onClick={() => editList(currentList)}>
+      <Users size={15} />
+      <span className="hide-mobile">{others > 0 ? t("sharedCount", { n: others }) : t("shareList")}</span>
+      {others > 0 && <span className="show-mobile tabular">{others + 1}</span>}
+    </button>
+  );
+}
+
 // --- Adding ---
 
 function AddBar({ list }: { list: ListState }) {
   const { t } = useSettings();
-  const { query } = useApp();
+  const { query, currentList } = useApp();
   const toast = useToast();
   const [text, setText] = useState("");
   // undefined: guessed from the name. In an aisle's view, new items go there.
@@ -98,8 +114,8 @@ function AddBar({ list }: { list: ListState }) {
   const suggestions = useMemo(() => (focused ? suggest(list, parsed.name) : []), [focused, list, parsed.name]);
 
   const add = (name: string, quantity: string, note: string, categoryId: string | null) => {
-    if (!name.trim()) return;
-    const { merged } = addItems(list, [{ name, quantity, note, categoryId }]);
+    if (!name.trim() || !currentList) return;
+    const { merged } = addItems(list, currentList.id, [{ name, quantity, note, categoryId }]);
     toast(merged ? t("mergedToast", { name }) : t("addedToast", { name }));
     setText("");
     setPicked(undefined);
@@ -229,7 +245,7 @@ function Items({ list }: { list: ListState }) {
       label: t("undo"),
       run: () =>
         change(
-          ...removed.map((i) => ({ op: "add" as const, id: i.id, name: i.name, quantity: i.quantity, note: i.note, categoryId: i.categoryId, recipes: i.recipes })),
+          ...removed.map((i) => ({ op: "add" as const, id: i.id, listId: i.listId, name: i.name, quantity: i.quantity, note: i.note, categoryId: i.categoryId, recipes: i.recipes })),
           { op: "check", ids: removed.map((i) => i.id), checked: true },
         ),
     });
@@ -337,7 +353,7 @@ function ItemRow({ item }: { item: Item }) {
           toast(t("itemRemoved", { name: item.name }), "info", {
             label: t("undo"),
             run: () => {
-              change({ op: "add", id: item.id, name: item.name, quantity: item.quantity, note: item.note, categoryId: item.categoryId, recipes: item.recipes });
+              change({ op: "add", id: item.id, listId: item.listId, name: item.name, quantity: item.quantity, note: item.note, categoryId: item.categoryId, recipes: item.recipes });
               if (item.checked) change({ op: "check", ids: [item.id], checked: true });
             },
           });

@@ -3,7 +3,9 @@
 // Cooking opens Basket at /#import=<data>, where <data> is base64url-encoded JSON:
 //   { "v": 1, "title": "Blanquette de veau", "url": "https://cooking…/r/12", "servings": 4, "lines": ["800 g de veau", …] }
 // The fragment is never sent to a server (not even in logs), and needs no shared account or API
-// between the two apps. It's kept in sessionStorage first: if you have to sign in, the trip through
+// between the two apps. Cooking opens it in the tab named "basket": the same tab each time, brought
+// forward, when it's still open (only the fragment changes: see the hashchange listener in App).
+// It's kept in sessionStorage first: if you have to sign in, the trip through
 // the identity provider would lose it.
 
 import type { ImportRequest } from "./app";
@@ -59,3 +61,4 @@ export function forgetIncomingImport() {
     // Nothing kept.
   }
 }
+

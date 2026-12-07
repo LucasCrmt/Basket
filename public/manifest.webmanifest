@@ -1,4 +1,5 @@
 {
+  "launch_handler": { "client_mode": ["navigate-existing", "auto"] },
   "name": "Basket",
   "short_name": "Courses",
   "description": "La liste de courses de la maison, même hors ligne.",

@@ -17,12 +17,14 @@ A personal project, built for one household. It works, but expect sharp edges.
 
 ## 🧺 • Overview
 
-One list shared by everyone who signs in: what one person adds, the other sees within seconds and ticks off in the shop.
+Shopping lists you share with whoever you choose: what one person adds, the others see within seconds and tick off in the shop.
 
-- **Add fast**: type `2 kg de pommes de terre` or `Liquide vaisselle` and press Enter. The quantity is read from the text, the aisle is guessed (and remembered: the next time, "Lessive" goes straight to *Entretien et ménage*). Suggestions come from what the household bought before.
+- **Several lists, shared or not**: *Groceries* with the household, *Holiday house* with friends, a private one for yourself. Whoever creates a list chooses who shares it (anyone who has signed in to Basket once), and can rename it, change who shares it or delete it; the others can leave it. Everyone starts with a list of their own.
+
+- **Add fast**: type `2 kg de pommes de terre` or `Liquide vaisselle` and press Enter. The quantity is read from the text, the aisle is guessed (and remembered: the next time, "Lessive" goes straight to *Entretien et ménage*). Suggestions come from what was bought before on that list (never from another list).
 - **Food and household apart**: the list is grouped by aisle in the order of your shop (*Fruits et légumes*, *Crèmerie*, … *Hygiène et beauté*, *Entretien et ménage*). Aisles are renamed, reordered, added or removed in Settings → Aisles; each belongs to *Food*, *Household* or *Other*, the sidebar's two filters.
 - **Tick, untick, remove**: tap an item to put it in the basket (it goes to *In the basket* at the bottom), tap again to take it back. "Remove ticked items" clears the basket after shopping, with Undo.
-- **From Cooking**: on a recipe, "Shopping list" lets you choose the servings and which ingredients to buy, then opens Basket with them. Basket shows them again (name, quantity, aisle) to adjust before adding; a product already on the list has its quantities added up (`200 g` + `150 g` → `350 g`).
+- **From Cooking**: on a recipe, "Export the ingredients" lets you choose the servings and which ingredients to buy, then opens Basket with them. Basket shows them again (name, quantity, aisle, and which list) to adjust before adding; a product already on the list has its quantities added up (`200 g` + `150 g` → `350 g`).
 - **Paste a list**: paste several lines anywhere (or Import → Paste a list): a recipe from a website, a list from a message.
 - **Offline**: the app and the list stay on the phone. Changes made without signal are kept and sent when the network comes back.
 - **Same shell as the siblings** (Cooking, Calendar, Notes): same header, sidebar, settings, five themes, English/French and update check.
@@ -43,7 +45,7 @@ A shopping list needs none of what only native code gives (no Bluetooth, no back
 
 ## 🔗 • Cooking → Basket
 
-Set `BASKET_URL` in Cooking's `server/.env` (e.g. `https://basket.example.com`) and each recipe gets a **Shopping list** button.
+Set `BASKET_URL` in Cooking's `server/.env` (e.g. `https://basket.example.com`) and each recipe gets an **Export the ingredients** button under its ingredients.
 
 Cooking opens `<BASKET_URL>/#import=<data>`, where `<data>` is base64url-encoded JSON:
 
@@ -52,6 +54,8 @@ Cooking opens `<BASKET_URL>/#import=<data>`, where `<data>` is base64url-encoded
 ```
 
 The fragment never reaches a server (nor its logs), and the two apps share no API, token or database: Basket only needs you to be signed in to it. If you aren't, the ingredients wait in the tab while you sign in. Lines starting with `#` are the recipe's sections: shown, never added.
+
+**Always the same tab**: Cooking opens Basket in the tab named `basket`. If it's still open, that tab gets the ingredients and comes forward instead of a new one. For that, Basket doesn't isolate itself from the page that opened it (no `Cross-Origin-Opener-Policy`), and Cooking lets its popups keep their opener (`same-origin-allow-popups`). A Basket tab you opened yourself can't be reached that way: the first export opens one, the next ones reuse it. The installed app gets the link in its open window (`launch_handler`).
 
 Optionally set `COOKING_URL` in Basket's `server/.env`: the import dialog then links to Cooking.
 
@@ -63,10 +67,10 @@ Optionally set `COOKING_URL` in Basket's `server/.env`: the import dialog then l
 | `src/lib/parse.ts` | Ingredient lines to product + quantity, aisle guessing, adding quantities up |
 | `src/lib/incoming.ts` | Reading what Cooking sent |
 | `public/sw.js`, `public/manifest.webmanifest` | The installable app: offline shell, icons |
-| `server/src/list.ts` | Items, aisles, what was bought before; batches of changes (safe to resend) |
+| `server/src/list.ts` | Lists and who shares them, items, aisles, what was bought before; batches of changes (safe to resend, and only applied to the lists the user shares) |
 | `server/src/auth.ts` | Sessions and Authentik/OIDC sign-in (same as Cooking) |
 
-**Sync.** Items get their id on the device (a UUID), so a change made offline is the same change once sent. The app sends its pending changes as one batch to `POST /api/app/list/ops` and gets the list back; otherwise it asks `GET /api/app/list?rev=N` every 15 seconds while open, which answers `{ "unchanged": true }` when nothing changed. Last write wins.
+**Sync.** Items get their id on the device (a UUID), so a change made offline is the same change once sent. The app sends its pending changes as one batch to `POST /api/app/list/ops` and gets the list back; otherwise it asks `GET /api/app/list?rev=N` every 15 seconds while open, which answers `{ "unchanged": true }` when nothing changed. Last write wins. The aisles are the same for everyone; lists are created and shared online only (`POST /api/app/lists`, `PATCH /api/app/lists/:id`).
 
 ## 🚀 • Getting Started
 

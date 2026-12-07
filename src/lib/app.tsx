@@ -1,7 +1,7 @@
 // What every part of the signed-in app can reach: the user, the list, navigation, dialogs.
 
 import { createContext, useContext } from "react";
-import type { Item, ListState, Me, ServerInfo } from "./api";
+import type { Item, ListState, Me, ServerInfo, ShoppingList } from "./api";
 import type { SyncStatus } from "./store";
 
 export type SettingsPage = "profile" | "preferences" | "aisles" | "security" | "shortcuts" | "users" | "about";
@@ -18,8 +18,16 @@ export interface AppContextValue {
   me: Me;
   setMe: (me: Me) => void;
   server: ServerInfo | undefined;
-  /** The list (null until it has been downloaded once). */
+  /** The current list's items (null until the lists have been downloaded once). */
   list: ListState | null;
+  /** Every list the user shares, and their items. */
+  state: ListState | null;
+  lists: ShoppingList[];
+  /** The list shown. */
+  currentList: ShoppingList | null;
+  setCurrentList: (id: string) => void;
+  /** Opens a list's settings (name, who shares it), or a new list's with null. */
+  editList: (list: ShoppingList | null) => void;
   sync: SyncStatus;
   query: Record<string, string>;
   setQuery: (patch: Record<string, string | undefined>, replace?: boolean) => void;

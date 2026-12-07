@@ -1,7 +1,7 @@
 // PostgreSQL connection and schema migrations.
 //
 // Columns are snake_case in the database and camelCase in JS (postgres.camel transform).
-// One shopping list for the whole household: everyone who signs in sees and ticks the same items.
+// Shopping lists, each shared by the people its owner chose; the aisles are the same for everyone.
 
 import postgres from "postgres";
 import { DATABASE_URL } from "./config.ts";
@@ -87,6 +87,44 @@ const MIGRATIONS: string[] = [
   -- "revision" goes up on every change to the list, so the apps only download it when it changed.
   CREATE TABLE kv (key text PRIMARY KEY, value text NOT NULL);
   INSERT INTO kv VALUES ('revision', '1');
+  `,
+  /* 2: several lists, each shared with chosen people */ `
+  CREATE TABLE lists (
+    id text PRIMARY KEY,
+    name text NOT NULL,
+    -- Who manages the list (renames it, chooses who shares it, deletes it).
+    owner_id text REFERENCES users(id) ON DELETE SET NULL,
+    created_at timestamptz NOT NULL DEFAULT now()
+  );
+
+  -- Who sees and changes a list (its owner included).
+  CREATE TABLE list_members (
+    list_id text NOT NULL REFERENCES lists(id) ON DELETE CASCADE,
+    user_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    added_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (list_id, user_id)
+  );
+  CREATE INDEX list_members_user ON list_members(user_id);
+
+  -- The one list there was becomes "Courses", shared with everyone who had an account.
+  INSERT INTO lists (id, name, owner_id)
+    SELECT 'household', 'Courses', (SELECT id FROM users ORDER BY is_admin DESC, created_at LIMIT 1)
+    WHERE EXISTS (SELECT 1 FROM users);
+  INSERT INTO list_members (list_id, user_id) SELECT 'household', id FROM users WHERE EXISTS (SELECT 1 FROM lists);
+
+  ALTER TABLE items ADD COLUMN list_id text REFERENCES lists(id) ON DELETE CASCADE;
+  UPDATE items SET list_id = 'household' WHERE EXISTS (SELECT 1 FROM lists);
+  DELETE FROM items WHERE list_id IS NULL;
+  ALTER TABLE items ALTER COLUMN list_id SET NOT NULL;
+  CREATE INDEX items_list ON items(list_id);
+
+  -- What was bought before is remembered per list: suggestions never show another list's items.
+  ALTER TABLE known_items DROP CONSTRAINT known_items_pkey;
+  ALTER TABLE known_items ADD COLUMN list_id text REFERENCES lists(id) ON DELETE CASCADE;
+  UPDATE known_items SET list_id = 'household' WHERE EXISTS (SELECT 1 FROM lists);
+  DELETE FROM known_items WHERE list_id IS NULL;
+  ALTER TABLE known_items ALTER COLUMN list_id SET NOT NULL;
+  ALTER TABLE known_items ADD PRIMARY KEY (list_id, key);
   `,
 ];
 

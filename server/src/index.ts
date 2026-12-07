@@ -51,6 +51,9 @@ app.use(
       baseUri: ["'self'"],
     },
     referrerPolicy: "strict-origin-when-cross-origin",
+    // No isolation from the page that opened it: Cooking opens Basket in a tab named "basket" and,
+    // the next time ingredients are exported, finds that same tab again and brings it forward.
+    crossOriginOpenerPolicy: false,
   }),
 );
 app.use("/api/*", bodyLimit({ maxSize: 1024 * 1024, onError: (c) => c.json({ error: "Request too large" }, 413) }));
@@ -80,6 +83,11 @@ if (indexHtml) {
   app.get("/manifest.webmanifest", (c) => {
     c.header("Cache-Control", "no-cache");
     return c.body(readFileSync(resolve(DIST_DIR, "manifest.webmanifest")), 200, { "Content-Type": "application/manifest+json" });
+  });
+  // The page itself is always checked again: it names the bundle of the version deployed.
+  app.get("/", (c) => {
+    c.header("Cache-Control", "no-cache");
+    return c.html(index);
   });
   app.use("/*", serveStatic({ root: relative(process.cwd(), DIST_DIR) }));
   app.get("*", (c) => {

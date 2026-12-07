@@ -2,14 +2,19 @@
 // into a product and a quantity, given its aisle, and can be left out before adding.
 
 import { useMemo, useState } from "react";
-import type { ListState } from "../lib/api";
+import { api, type ListState, type Person } from "../lib/api";
 import { useApp, type ImportRequest } from "../lib/app";
 import { forgetIncomingImport } from "../lib/incoming";
-import { addItems, knownMap } from "../lib/list";
+import { addItems, knownMap, scoped } from "../lib/list";
 import { guessCategory, nameKey, parseLine } from "../lib/parse";
+import { useApi } from "../lib/hooks";
 import { useSettings } from "../lib/settings";
-import { Dialog, useToast } from "./common";
+import { sync } from "../lib/store";
+import { Avatar, Dialog, useToast } from "./common";
 import { ExternalLink } from "./icons";
+
+/** The list picker's "New list…" choice. */
+const NEW_LIST = "\u0000new";
 
 interface Row {
   line: string;
@@ -34,7 +39,12 @@ function readRows(lines: string[], list: ListState): Row[] {
 
 export function ImportDialog({ request, onClose }: { request: ImportRequest; onClose: () => void }) {
   const { t } = useSettings();
-  const { list, server } = useApp();
+  const { state, server, currentList, setCurrentList } = useApp();
+  // The current list until another is picked (on a first visit, the lists arrive after the dialog opens).
+  const [picked, setTarget] = useState<string | null>(null);
+  const target = picked ?? currentList?.id ?? null;
+  // A new list has no items yet: nothing to merge with.
+  const list = useMemo(() => (state ? scoped(state, target === NEW_LIST ? null : target) : null), [state, target]);
   const toast = useToast();
   const [text, setText] = useState("");
   const [lines, setLines] = useState(request.lines);
@@ -45,7 +55,7 @@ export function ImportDialog({ request, onClose }: { request: ImportRequest; onC
     onClose();
   };
 
-  if (!list) return null;
+  if (!list || !target) return null;
 
   // Nothing yet: paste a list.
   if (lines.length === 0) {
@@ -87,12 +97,16 @@ export function ImportDialog({ request, onClose }: { request: ImportRequest; onC
       request={request}
       lines={lines}
       list={list}
+      target={target}
+      setTarget={setTarget}
       recipe={recipe}
       setRecipe={setRecipe}
       onBack={request.lines.length ? undefined : () => setLines([])}
       onClose={close}
-      onAdded={(n) => {
+      onAdded={(n, listId) => {
         toast(t("importedToast", { n }));
+        // Shows the list they went to.
+        setCurrentList(listId);
         close();
       }}
     />
@@ -103,6 +117,8 @@ function Review({
   request,
   lines,
   list,
+  target,
+  setTarget,
   recipe,
   setRecipe,
   onBack,
@@ -112,13 +128,24 @@ function Review({
   request: ImportRequest;
   lines: string[];
   list: ListState;
+  target: string;
+  setTarget: (id: string) => void;
   recipe: string;
   setRecipe: (r: string) => void;
   onBack?: () => void;
   onClose: () => void;
-  onAdded: (n: number) => void;
+  onAdded: (n: number, listId: string) => void;
 }) {
   const { t } = useSettings();
+  const { lists, me } = useApp();
+  const creating = target === NEW_LIST;
+  // The new list is named after the recipe by default.
+  const [newName, setNewName] = useState(request.title ?? "");
+  const [members, setMembers] = useState<Set<string>>(new Set());
+  const people = useApi<Person[]>(creating ? "/app/people" : null);
+  const others = (people.data ?? []).filter((p) => p.id !== me.id);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const initial = useMemo(() => readRows(lines, list), [lines]); // eslint-disable-line react-hooks/exhaustive-deps
   const [rows, setRows] = useState(initial);
   const onList = useMemo(() => new Map(list.items.filter((i) => !i.checked).map((i) => [nameKey(i.name), i])), [list.items]);
@@ -130,15 +157,78 @@ function Review({
     <Dialog title={request.title ? t("importFrom", { title: request.title }) : t("importTitle")} onClose={onClose} wide>
       <form
         className="dialog-form"
-        onSubmit={(e) => {
+        onSubmit={async (e) => {
           e.preventDefault();
+          let listId = target;
+          if (creating) {
+            // Lists are created online; the items can then wait offline like any other.
+            setBusy(true);
+            setError(null);
+            try {
+              listId = (await api<{ id: string }>("/app/lists", { body: { name: newName.trim(), members: [...members] } })).id;
+              await sync();
+            } catch (err) {
+              setError((err as Error).message);
+              setBusy(false);
+              return;
+            }
+          }
           addItems(
             list,
+            listId,
             selected.map((r) => ({ name: r.name.trim(), quantity: r.quantity.trim(), note: r.note.trim(), categoryId: r.categoryId, recipe: recipe.trim() || undefined })),
           );
-          onAdded(selected.length);
+          onAdded(selected.length, listId);
         }}
       >
+        <label className="field">
+          {t("addToList")}
+          <select className="text-field" value={target} onChange={(e) => setTarget(e.target.value)}>
+            {lists.map((l) => (
+              <option key={l.id} value={l.id}>
+                {l.name}
+                {l.members.length > 1 ? ` · ${t("sharedCount", { n: l.members.length - 1 })}` : ""}
+              </option>
+            ))}
+            <option value={NEW_LIST}>{t("newListOption")}</option>
+          </select>
+        </label>
+        {creating && (
+          <div className="new-list-box">
+            <label className="field">
+              {t("listName")}
+              <input className="text-field" value={newName} maxLength={60} placeholder={t("listNamePlaceholder")} onChange={(e) => setNewName(e.target.value)} autoFocus />
+            </label>
+            {others.length > 0 && (
+              <div className="field">
+                <span>{t("sharedWith")}</span>
+                <ul className="member-list">
+                  {others.map((p) => (
+                    <li key={p.id}>
+                      <label className="member-row">
+                        <input
+                          type="checkbox"
+                          checked={members.has(p.id)}
+                          onChange={() =>
+                            setMembers((s) => {
+                              const next = new Set(s);
+                              if (next.has(p.id)) next.delete(p.id);
+                              else next.add(p.id);
+                              return next;
+                            })
+                          }
+                        />
+                        <Avatar name={p.name} size={24} />
+                        <span className="member-name">{p.name}</span>
+                      </label>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {people.error && <p className="small muted">{t("offlineLists")}</p>}
+          </div>
+        )}
         <div className="import-head">
           <span className="small muted">{t("selectedCount", { n: selected.length, total: items.length })}</span>
           <span className="toolbar-spacer" />
@@ -192,7 +282,8 @@ function Review({
           <button type="button" className="text-button" onClick={onClose}>
             {t("cancel")}
           </button>
-          <button className="primary-button" disabled={selected.length === 0 || selected.some((r) => !r.name.trim())}>
+          {error && <p className="error-text" style={{ marginRight: "auto" }}>{error}</p>}
+          <button className="primary-button" disabled={busy || selected.length === 0 || selected.some((r) => !r.name.trim()) || (creating && !newName.trim())}>
             {t("addSelected", { n: selected.length })}
           </button>
         </div>

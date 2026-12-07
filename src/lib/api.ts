@@ -72,8 +72,24 @@ export interface Category {
   position: number;
 }
 
+/** A shopping list and who shares it. */
+export interface ShoppingList {
+  id: string;
+  name: string;
+  /** Who manages it: renames it, chooses who shares it, deletes it. */
+  ownerId: string | null;
+  createdAt: string;
+  members: Person[];
+}
+
+export interface Person {
+  id: string;
+  name: string;
+}
+
 export interface Item {
   id: string;
+  listId: string;
   name: string;
   quantity: string;
   note: string;
@@ -88,17 +104,19 @@ export interface Item {
   updatedAt: string;
 }
 
-/** Something the household bought before: a suggestion while typing, and its aisle. */
+/** Something bought before on a list: a suggestion while typing, and its aisle. */
 export interface KnownItem {
+  listId: string;
   key: string;
   name: string;
   categoryId: string | null;
   uses: number;
 }
 
-/** GET /app/list */
+/** GET /app/list: the lists the user shares, and their items. */
 export interface ListState {
   revision: number;
+  lists: ShoppingList[];
   categories: Category[];
   items: Item[];
   known: KnownItem[];
@@ -106,8 +124,8 @@ export interface ListState {
 
 /** A change to the list, made in the app (maybe offline) and sent with POST /app/list/ops. */
 export type Op =
-  | { op: "add"; id: string; name: string; quantity?: string; note?: string; categoryId?: string | null; recipes?: string[] }
-  | { op: "update"; id: string; name?: string; quantity?: string; note?: string; categoryId?: string | null; recipes?: string[] }
+  | { op: "add"; id: string; listId: string; name: string; quantity?: string; note?: string; categoryId?: string | null; recipes?: string[] }
+  | { op: "update"; id: string; listId?: string; name?: string; quantity?: string; note?: string; categoryId?: string | null; recipes?: string[] }
   | { op: "check"; ids: string[]; checked: boolean }
   | { op: "delete"; ids: string[] };
 

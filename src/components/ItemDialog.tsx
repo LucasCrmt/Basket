@@ -10,7 +10,8 @@ import { Trash } from "./icons";
 
 export function ItemDialog({ item, onClose }: { item: Item; onClose: () => void }) {
   const { t } = useSettings();
-  const { list } = useApp();
+  const { list, lists } = useApp();
+  const [listId, setListId] = useState(item.listId);
   const [name, setName] = useState(item.name);
   const [quantity, setQuantity] = useState(item.quantity);
   const [note, setNote] = useState(item.note);
@@ -23,7 +24,15 @@ export function ItemDialog({ item, onClose }: { item: Item; onClose: () => void 
         onSubmit={(e) => {
           e.preventDefault();
           if (!name.trim()) return;
-          change({ op: "update", id: item.id, name: name.trim(), quantity: quantity.trim(), note: note.trim(), categoryId: categoryId || null });
+          change({
+            op: "update",
+            id: item.id,
+            name: name.trim(),
+            quantity: quantity.trim(),
+            note: note.trim(),
+            categoryId: categoryId || null,
+            ...(listId !== item.listId ? { listId } : {}),
+          });
           onClose();
         }}
       >
@@ -52,6 +61,18 @@ export function ItemDialog({ item, onClose }: { item: Item; onClose: () => void 
           {t("note")}
           <input className="text-field" value={note} maxLength={300} placeholder={t("notePlaceholder")} onChange={(e) => setNote(e.target.value)} />
         </label>
+        {lists.length > 1 && (
+          <label className="field">
+            {t("list")}
+            <select className="text-field" value={listId} onChange={(e) => setListId(e.target.value)}>
+              {lists.map((l) => (
+                <option key={l.id} value={l.id}>
+                  {l.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         {item.recipes.length > 0 && <p className="small muted">{t("forRecipes", { names: item.recipes.join(", ") })}</p>}
         <div className="dialog-actions">
           <button
