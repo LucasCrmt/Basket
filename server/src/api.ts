@@ -7,7 +7,7 @@ import { requireAdmin, requireUser, signOutEverywhere, type AppEnv } from "./aut
 import { sha256 } from "./crypto.ts";
 import { HttpError, bad, body, rateLimit, str } from "./http.ts";
 import { RELEASES_URL, updateStatus } from "./updates.ts";
-import { USERNAME, getUser, meView } from "./users.ts";
+import { getUser, meView } from "./users.ts";
 import {
   applyOps,
   createCategory,
@@ -86,7 +86,7 @@ api.delete("/categories/:id", async (c) => {
 
 // --- Profile & preferences ---
 
-/** Name and email from a request body, checked: for the profile and for admins. */
+/** Name and email from a request body, checked: for an account not linked to single sign-on (local development). */
 async function identityPatch(b: Record<string, unknown>, userId: string) {
   const patch: { name?: string; email?: string | null } = {};
   if (b.name !== undefined) patch.name = str(b.name, 100);
@@ -106,8 +106,8 @@ api.patch("/profile", async (c) => {
   const user = c.get("user");
   const b = await body(c);
   if (b.name === undefined && b.email === undefined) return c.json(meView(user));
-  // The provider owns the identity of SSO accounts: only an admin changes it.
-  if (user.oidcSub && !user.isAdmin) throw new HttpError(403, "Your name and email come from single sign-on. Ask an admin to change them.");
+  // An account linked to single sign-on gets its name and email from the identity provider's account.
+  if (user.oidcSub) throw new HttpError(403, "Your name and email come from single sign-on.");
   const patch = await identityPatch(b, user.id);
   if (Object.keys(patch).length) await sql`UPDATE users SET ${sql(patch)} WHERE id = ${user.id}`;
   return c.json(meView((await getUser(user.id))!));
@@ -180,19 +180,6 @@ admin.get("/users", async (c) =>
   ),
 );
 
-admin.post("/users", async (c) => {
-  const b = await body(c);
-  const id = str(b.username, 63);
-  if (!USERNAME.test(id)) throw bad("Use letters, numbers, dots, dashes and underscores");
-  const [taken] = await sql`SELECT 1 FROM users WHERE lower(id) = lower(${id})`;
-  if (taken) throw new HttpError(409, "That username is taken");
-  const identity = await identityPatch(b, id);
-  await sql`
-    INSERT INTO users (id, name, email, is_admin)
-    VALUES (${id}, ${identity.name ?? ""}, ${identity.email ?? null}, ${b.isAdmin === true})`;
-  return c.json({ ok: true });
-});
-
 admin.patch("/users/:id", async (c) => {
   const id = c.req.param("id");
   const b = await body(c);
@@ -202,8 +189,6 @@ admin.patch("/users/:id", async (c) => {
     await sql`UPDATE users SET is_admin = ${b.isAdmin} WHERE id = ${id}`;
   }
   if (b.signOut === true) await signOutEverywhere(id);
-  const identity = await identityPatch(b, id);
-  if (Object.keys(identity).length) await sql`UPDATE users SET ${sql(identity)} WHERE id = ${id}`;
   return c.json({ ok: true });
 });
 
