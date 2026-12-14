@@ -19,7 +19,8 @@ export function useRouter() {
     setState((q0) => {
       const q = { ...q0 };
       for (const [k, v] of Object.entries(patch)) {
-        if (v === undefined || v === "") delete q[k];
+        // An empty search (q) keeps the search field open; other empty values are dropped.
+        if (v === undefined || (v === "" && k !== "q")) delete q[k];
         else q[k] = v;
       }
       const search = new URLSearchParams(q).toString();
