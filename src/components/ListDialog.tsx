@@ -1,14 +1,12 @@
 // A list's settings: its name and who shares it (its owner chooses), or leaving it. Also creating one.
 // Unlike items, lists are only created and shared online: the server checks who may see what.
 
+import { useApi, Avatar, ConfirmDialog, Dialog, LogOut, Trash } from "@paulbayfield/ui";
 import { useState } from "react";
 import { api, type Person, type ShoppingList } from "../lib/api";
 import { useApp } from "../lib/app";
-import { useApi } from "../lib/hooks";
 import { useSettings } from "../lib/settings";
 import { sync } from "../lib/store";
-import { Avatar, ConfirmDialog, Dialog } from "./common";
-import { LogOut, Trash } from "./icons";
 
 export function ListDialog({ list, onClose }: { list: ShoppingList | null; onClose: () => void }) {
   const { t } = useSettings();

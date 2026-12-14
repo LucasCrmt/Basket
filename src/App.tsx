@@ -1,21 +1,18 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { api, ApiError, type Item, type Me, type ServerInfo, type ShoppingList } from "./lib/api";
-import { AppContext, type AppContextValue, type ImportRequest, type SettingsPage } from "./lib/app";
-import { MOBILE_QUERY, invalidate, useApi, useMediaQuery } from "./lib/hooks";
+import { AppShell, Download, SIGNED_OUT_EVENT, SignIn, ToastProvider, api, ApiError, invalidate, useApi, type ShellUser } from "@paulbayfield/ui";
+import type { Item, Me, ServerInfo, ShoppingList } from "./lib/api";
+import { AppContext, useApp, type AppContextValue, type ImportRequest } from "./lib/app";
 import { useRouter } from "./lib/router";
 import { SettingsProvider, useSettings } from "./lib/settings";
 import { resetStore, setMe as setStoreMe, startSync, useList } from "./lib/store";
 import { takeIncomingImport } from "./lib/incoming";
 import { scoped } from "./lib/list";
-import { ToastProvider } from "./components/common";
-import { Sidebar } from "./components/Sidebar";
-import { SignIn } from "./components/SignIn";
+import { BasketSidebar } from "./components/Sidebar";
 import { ListPage } from "./components/ListPage";
 import { ItemDialog } from "./components/ItemDialog";
 import { ImportDialog } from "./components/ImportDialog";
 import { ListDialog } from "./components/ListDialog";
-import { SettingsDialog } from "./components/SettingsDialog";
-import { usePrefsSync } from "./lib/prefs";
+import { useSettingsPages, useShortcuts } from "./components/settings/pages";
 
 // Read before anything else: signing in goes through the identity provider and back, which would lose it.
 const incoming = takeIncomingImport();
@@ -51,6 +48,7 @@ function cachedMe(): Me | null {
 }
 
 function SignedInRoot() {
+  const { t } = useSettings();
   const [me, setMeState] = useState<Me | null | undefined>(undefined);
   // Set by the server when single sign-on fails (it redirects back with ?signin_error=…).
   const [signinError] = useState(() => new URLSearchParams(location.search).get("signin_error"));
@@ -69,7 +67,7 @@ function SignedInRoot() {
   const loadMe = useCallback(() => {
     api<Me>("/auth/me").then(setMe, (e) => {
       // No network (in the shop): open with the account and list kept on this device.
-      if (!(e instanceof ApiError)) return setMe(cachedMe());
+      if (!(e instanceof ApiError) || e.status === 0) return setMe(cachedMe());
       setMe(null);
     });
   }, [setMe]);
@@ -83,12 +81,12 @@ function SignedInRoot() {
   // Any API call answering 401 means the session ended (expired, signed out elsewhere).
   useEffect(() => {
     const onSignedOut = () => setMe(null);
-    window.addEventListener("basket:signed-out", onSignedOut);
-    return () => window.removeEventListener("basket:signed-out", onSignedOut);
+    window.addEventListener(SIGNED_OUT_EVENT, onSignedOut);
+    return () => window.removeEventListener(SIGNED_OUT_EVENT, onSignedOut);
   }, [setMe]);
 
   if (me === undefined) return <div className="splash" />;
-  if (me === null) return <SignIn error={signinError} onSignedIn={loadMe} />;
+  if (me === null) return <SignIn appName={t("appName")} tagline={t("signInTagline")} error={signinError} onSignedIn={loadMe} />;
   return (
     <Shell
       me={me}
@@ -102,12 +100,8 @@ function SignedInRoot() {
 }
 
 function Shell({ me, setMe, onSignedOut }: { me: Me; setMe: (me: Me) => void; onSignedOut: () => void }) {
-  const { settings, update } = useSettings();
-  // Shared with the other bayfield.dev apps (prefs.bayfield.dev).
-  usePrefsSync({ theme: settings.theme, customThemes: settings.customThemes, customTheme: settings.customTheme, language: settings.language }, update);
+  const { t, settings } = useSettings();
   const router = useRouter();
-  const mobile = useMediaQuery(MOBILE_QUERY);
-  const [drawer, setDrawer] = useState(false);
   const { list: state, status } = useList();
   const lists = useMemo(() => state?.lists ?? [], [state]);
   const [currentId, setCurrentId] = useState(() => localStorage.getItem(CURRENT_KEY));
@@ -140,17 +134,10 @@ function Shell({ me, setMe, onSignedOut }: { me: Me; setMe: (me: Me) => void; on
     return () => window.removeEventListener("hashchange", onHash);
   }, []);
   const [editing, setEditing] = useState<Item | null>(null);
-  const [settingsPage, setSettingsPage] = useState<SettingsPage | null>(null);
   const server = useApi<ServerInfo>("/app/server").data;
 
   useEffect(startSync, []);
   useWakeLock(settings.keepAwake);
-
-  // Close the drawer when the filter changes on phones.
-  useEffect(() => setDrawer(false), [router.query.aisle, router.query.kind, currentList?.id]);
-
-  const sidebarVisible = mobile ? drawer : settings.sidebar;
-  const toggleSidebar = () => (mobile ? setDrawer((d) => !d) : update({ sidebar: !settings.sidebar }));
 
   const value: AppContextValue = {
     me,
@@ -165,15 +152,6 @@ function Shell({ me, setMe, onSignedOut }: { me: Me; setMe: (me: Me) => void; on
     sync: status,
     query: router.query,
     setQuery: router.setQuery,
-    openSettings: (page) => setSettingsPage(page ?? "profile"),
-    signOut: () => {
-      void api("/auth/logout", { method: "POST" }).finally(() => {
-        invalidate();
-        onSignedOut();
-      });
-    },
-    sidebarVisible,
-    toggleSidebar,
     openImport: (request) => setImporting(request ?? { lines: [] }),
     editItem: setEditing,
   };
@@ -192,57 +170,58 @@ function Shell({ me, setMe, onSignedOut }: { me: Me; setMe: (me: Me) => void; on
     return () => window.removeEventListener("paste", onPaste);
   }, []);
 
-  // The same keys as Cooking, Calendar and Notes, plus the list's own.
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement;
-      const inField = !!target.closest?.("input, textarea, select, [contenteditable]");
-      const ctrl = e.ctrlKey || e.metaKey;
-      const k = e.key.toLowerCase();
-
-      if (ctrl && !e.altKey && !e.shiftKey && (k === "b" || k === "\\")) {
-        e.preventDefault();
-        toggleSidebar();
-        return;
-      }
-      if (ctrl && !e.altKey && e.key === ",") {
-        e.preventDefault();
-        setSettingsPage((p) => p ?? "profile");
-        return;
-      }
-      if (ctrl || e.altKey || inField || settingsPage || importing || editing || listDialog !== undefined) return;
-      if (document.querySelector(".dialog-backdrop, .picker")) return;
-
-      if (k === "\\") toggleSidebar();
-      else if (k === "n" || k === "/") document.querySelector<HTMLInputElement>(".add-bar input")?.focus();
-      else if (k === "i") setImporting({ lines: [] });
-      else if (k === "escape" && mobile && drawer) setDrawer(false);
-      else return;
-      e.preventDefault();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+  const signOut = () => {
+    void api("/auth/logout", { method: "POST" }).finally(() => {
+      invalidate();
+      onSignedOut();
+    });
+  };
+  const dialogOpen = !!importing || !!editing || listDialog !== undefined;
+  const shortcuts = useShortcuts({
+    add: dialogOpen ? undefined : () => document.querySelector<HTMLInputElement>(".add-bar input")?.focus(),
+    import: dialogOpen ? undefined : () => setImporting({ lines: [] }),
   });
+  const settingsPages = useSettingsPages(value, shortcuts);
 
   return (
     <AppContext.Provider value={value}>
-      <div className="app">
-        {sidebarVisible && (
-          <>
-            {mobile && <div className="sidebar-backdrop" onClick={() => setDrawer(false)} />}
-            <Sidebar />
-          </>
-        )}
-        <main className="main">
-          <ListPage />
-        </main>
-      </div>
-      {importing && <ImportDialog key={importKey(importing)} request={importing} onClose={() => setImporting(null)} />}
-      {listDialog !== undefined && <ListDialog list={listDialog} onClose={() => setListDialog(undefined)} />}
-      {editing && <ItemDialog item={editing} onClose={() => setEditing(null)} />}
-      {settingsPage && <SettingsDialog page={settingsPage} onClose={() => setSettingsPage(null)} />}
+      <AppShell
+        user={me as Me & ShellUser}
+        signOut={signOut}
+        version={server?.version && server.version !== "dev" ? server.version : __APP_VERSION__}
+        // The list names itself (its name, or the aisle shown) with ToolbarExtras.
+        title={null}
+        actions={
+          <button className="text-button" title={`${t("importText")} (I)`} onClick={() => setImporting({ lines: [] })}>
+            <Download size={15} />
+            <span className="hide-mobile">{t("import")}</span>
+          </button>
+        }
+        sidebar={<BasketSidebar />}
+        // Searching filters the list itself (the field above the items).
+        searchDialog={(close) => <OpenFilter close={close} />}
+        settings={settingsPages}
+        shortcuts={shortcuts}
+        location={[router.query.aisle, router.query.kind, currentList?.id].join()}
+      >
+        <ListPage />
+        {importing && <ImportDialog key={importKey(importing)} request={importing} onClose={() => setImporting(null)} />}
+        {listDialog !== undefined && <ListDialog list={listDialog} onClose={() => setListDialog(undefined)} />}
+        {editing && <ItemDialog item={editing} onClose={() => setEditing(null)} />}
+      </AppShell>
     </AppContext.Provider>
   );
+}
+
+/** Search (Ctrl+K, /, the sidebar's button) shows the filter field above the list, then gets out of the way. */
+function OpenFilter({ close }: { close: () => void }) {
+  const { query, setQuery } = useApp();
+  useEffect(() => {
+    setQuery({ q: query.q ?? "" }, true);
+    close();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return null;
 }
 
 /** Keeps the screen on while `on` and the page is visible: no unlocking between two aisles. */

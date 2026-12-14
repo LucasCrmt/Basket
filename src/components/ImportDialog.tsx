@@ -1,17 +1,15 @@
 // Adding several items at once: the ingredients Cooking sent, or a pasted list. Each line is read
 // into a product and a quantity, given its aisle, and can be left out before adding.
 
+import { useApi, Avatar, Dialog, useToast, ExternalLink } from "@paulbayfield/ui";
 import { useMemo, useState } from "react";
 import { api, type ListState, type Person } from "../lib/api";
 import { useApp, type ImportRequest } from "../lib/app";
 import { forgetIncomingImport } from "../lib/incoming";
 import { addItems, knownMap, scoped } from "../lib/list";
 import { guessCategory, nameKey, parseLine } from "../lib/parse";
-import { useApi } from "../lib/hooks";
 import { useSettings } from "../lib/settings";
 import { sync } from "../lib/store";
-import { Avatar, Dialog, useToast } from "./common";
-import { ExternalLink } from "./icons";
 
 /** The list picker's "New list…" choice. */
 const NEW_LIST = "\u0000new";

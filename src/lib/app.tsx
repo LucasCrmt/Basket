@@ -4,8 +4,6 @@ import { createContext, useContext } from "react";
 import type { Item, ListState, Me, ServerInfo, ShoppingList } from "./api";
 import type { SyncStatus } from "./store";
 
-export type SettingsPage = "profile" | "preferences" | "aisles" | "security" | "shortcuts" | "users" | "about";
-
 /** What the import dialog opens with: lines from Cooking (or pasted), and the recipe they're for. */
 export interface ImportRequest {
   lines: string[];
@@ -31,10 +29,6 @@ export interface AppContextValue {
   sync: SyncStatus;
   query: Record<string, string>;
   setQuery: (patch: Record<string, string | undefined>, replace?: boolean) => void;
-  openSettings: (page?: SettingsPage) => void;
-  signOut: () => void;
-  sidebarVisible: boolean;
-  toggleSidebar: () => void;
   openImport: (request?: ImportRequest) => void;
   editItem: (item: Item) => void;
 }

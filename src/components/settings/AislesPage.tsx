@@ -1,14 +1,12 @@
 // Settings → Aisles: the groups of the list, in the order you walk through your shop.
 // Changing them needs the network (they're shared by the household).
 
+import { ConfirmDialog, useToast, ChevronDown, ChevronUp, Plus, Trash, PageHeader } from "@paulbayfield/ui";
 import { useState } from "react";
 import { api, type Category } from "../../lib/api";
 import { useApp } from "../../lib/app";
 import { useSettings } from "../../lib/settings";
 import { sync } from "../../lib/store";
-import { ConfirmDialog, useToast } from "../common";
-import { ChevronDown, ChevronUp, Plus, Trash } from "../icons";
-import { PageHeader } from "./common";
 
 const KINDS: Category["kind"][] = ["food", "household", "other"];
 

@@ -1,6 +1,7 @@
 // The list: a field to add items at the top, then what's left to buy grouped by aisle (in the
 // shop's order), then what's already in the basket. Tap an item to tick it.
 
+import { useToast, Check, CloudCheck, CloudOff, Pencil, Plus, RefreshCw, Search, ShoppingBasket, Users, X, ToolbarExtras } from "@paulbayfield/ui";
 import { useMemo, useRef, useState } from "react";
 import type { Category, Item, ListState } from "../lib/api";
 import { useApp } from "../lib/app";
@@ -8,9 +9,6 @@ import { addItems, aisleFor, groupByAisle, matchesFilter, suggest } from "../lib
 import { nameKey, parseLine } from "../lib/parse";
 import { useSettings } from "../lib/settings";
 import { change, sync } from "../lib/store";
-import { useToast } from "./common";
-import { Check, CloudCheck, CloudOff, Pencil, Plus, RefreshCw, Search, ShoppingBasket, Users, X } from "./icons";
-import { Toolbar } from "./Toolbar";
 
 export function ListPage() {
   const { t } = useSettings();
@@ -19,36 +17,34 @@ export function ListPage() {
 
   return (
     <>
-      <Toolbar title={title}>
+      <ToolbarExtras title={title}>
         <SyncButton />
         <ShareButton />
-      </Toolbar>
-      <div className="content">
-        <div className="page list-page">
-          {!list ? (
-            <FirstLoad />
-          ) : (
-            <>
-              <AddBar list={list} />
-              {query.q !== undefined && (
-                <div className="list-search">
-                  <Search size={15} />
-                  <input
-                    className="text-field"
-                    autoFocus
-                    placeholder={t("filterItems")}
-                    value={query.q}
-                    onChange={(e) => setQuery({ q: e.target.value || "" }, true)}
-                  />
-                  <button className="icon-button small" aria-label={t("close")} onClick={() => setQuery({ q: undefined }, true)}>
-                    <X size={14} />
-                  </button>
-                </div>
-              )}
-              <Items list={list} />
-            </>
-          )}
-        </div>
+      </ToolbarExtras>
+      <div className="page list-page">
+        {!list ? (
+          <FirstLoad />
+        ) : (
+          <>
+            <AddBar list={list} />
+            {query.q !== undefined && (
+              <div className="list-search">
+                <Search size={15} />
+                <input
+                  className="text-field"
+                  autoFocus
+                  placeholder={t("filterItems")}
+                  value={query.q}
+                  onChange={(e) => setQuery({ q: e.target.value || "" }, true)}
+                />
+                <button className="icon-button small" aria-label={t("close")} onClick={() => setQuery({ q: undefined }, true)}>
+                  <X size={14} />
+                </button>
+              </div>
+            )}
+            <Items list={list} />
+          </>
+        )}
       </div>
     </>
   );

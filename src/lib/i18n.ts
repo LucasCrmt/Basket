@@ -1,9 +1,11 @@
-// UI strings (English / French) and number, date and duration formats.
+// Basket's strings (English / French), added to the shared ones from @paulbayfield/ui.
+
+import type { Translate as SharedTranslate, UiStringKey } from "@paulbayfield/ui";
+import type { useSettings } from "./settings";
 
 const en = {
   appName: "Basket",
   signInTagline: "The household shopping list, in your pocket, even without signal.",
-  language: "Language",
   allItems: "Everything",
   toBuy: "To buy",
   food: "Food",
@@ -112,101 +114,21 @@ const en = {
   installed: "Installed",
   scAdd: "Add an item",
   scImport: "Paste a list",
-  about: "About",
   aboutText: "The household shopping list, installable on a phone and usable offline. Same header, sidebar and settings as Cooking, Calendar and Notes.",
   admin: "Admin",
-  allVersions: "All versions",
-  appearance: "Appearance",
-  automatic: "Automatic",
-  cancel: "Cancel",
-  checkForUpdates: "Check for updates",
-  checkingUpdates: "Checking…",
-  close: "Close",
-  copied: "Copied",
-  copy: "Copy",
-  create: "Create",
-  delete: "Delete",
-  deleteAccount: "Delete account",
   deleteAccountHint: "Signs you out and deletes your account. The items you added stay on the household list.",
   deleteUser: "Delete user",
   deleteUserConfirm: "Delete {name}'s account? The items they added stay on the list.",
-  devSignIn: "Development sign-in",
-  displayName: "Display name",
-  editUser: "Edit",
-  emailLabel: "Email",
-  identityLocked: "Comes from {name}; an admin can change it.",
   keepAwake: "Keep the screen on",
-  languageLabel: "Language",
-  lastActiveAt: "Active {when}",
-  lastChecked: "checked {when}",
   lastSeen: "seen {when}",
   makeAdmin: "Make admin",
-  manageThemes: "Create and edit themes",
-  manageThemesHint: "Your own themes are made on prefs.bayfield.dev and show up in every app.",
-  nameLabel: "Name",
   neverSeen: "never signed in",
-  newUser: "New user",
-  newUserHint: "They sign in with {name}: the account is claimed by the first sign-in with this email or username.",
-  noReleases: "No release published yet.",
   pending: "Not signed in yet",
   pendingHint: "Claimed by the first sign-in with this email or username.",
-  preferences: "Preferences",
-  preferencesHint: "Stored on this device.",
-  prefsApprove: "Approve it in the browser that just opened, then come back here.",
-  prefsConnect: "Connect",
-  prefsConnected: "Synced with prefs.bayfield.dev as {email}.",
-  prefsDisconnect: "Disconnect",
-  prefsHint: "Follow what you choose in any bayfield.dev app, here and on your other devices.",
-  prefsLabel: "Theme and language",
-  prefsOffline: "prefs.bayfield.dev can't be reached right now: changes will be sent later.",
-  prefsTitle: "Shared with my other apps",
-  profile: "Profile",
-  profileHint: "Your account comes from {name}.",
-  releaseNotes: "Release notes",
   removeAdmin: "Remove admin",
-  save: "Save",
-  saved: "Saved",
-  security: "Security",
-  securityHint: "You sign in with {name}; passwords and two-factor authentication are managed there.",
-  sessions: "Signed-in devices",
-  settings: "Settings",
-  shortcuts: "Shortcuts",
-  signInWith: "Sign in with {name}",
-  signOutDevice: "Sign out",
   signOutEverywhere: "Sign out everywhere",
-  signOutOthers: "Sign out all other devices",
-  sourceCode: "Source code",
-  thisDevice: "This device",
-  typeToConfirm: "Type {word} to confirm",
-  upToDate: "You're up to date.",
-  updateAvailable: "Version {version} is out.",
-  updateCheckFailed: "Couldn't check for updates.",
-  updateCheckOff: "Update checks are turned off on this server.",
-  updateHowTo: "Pull the new image and restart the container.",
-  updateShort: "Update",
-  updates: "Updates",
-  userCreated: "User created",
-  username: "Username",
-  users: "Users",
   usersHint: "Everyone who can sign in. Accounts are created at first sign-in through single sign-on.",
-  version: "Version {version}",
-  whatsNew: "What's new",
   you: "You",
-  themeDark: "Dark",
-  themeLight: "Light",
-  themeRosepine: "Rosé Pine",
-  themeRosepineDawn: "Rosé Pine Dawn",
-  themeSystem: "System",
-  search: "Search",
-  toggleSidebar: "Toggle sidebar",
-  signOut: "Sign out",
-  loading: "Loading…",
-  justNow: "just now",
-  minutesAgo: "{n} min ago",
-  hoursAgo: "{n} h ago",
-  daysAgo: "{n} days ago",
-  scSidebar: "Toggle sidebar",
-  scClose: "Close / cancel",
 };
 
 export type StringKey = keyof typeof en;
@@ -214,7 +136,6 @@ export type StringKey = keyof typeof en;
 const fr: Record<StringKey, string> = {
   appName: "Courses",
   signInTagline: "La liste de courses de la maison, dans la poche, même sans réseau.",
-  language: "Langue",
   allItems: "Tout",
   toBuy: "À acheter",
   food: "Alimentaire",
@@ -323,151 +244,26 @@ const fr: Record<StringKey, string> = {
   installed: "Installée",
   scAdd: "Ajouter un article",
   scImport: "Coller une liste",
-  about: "À propos",
   aboutText: "La liste de courses de la maison, installable sur le téléphone et utilisable hors ligne. Même en-tête, barre latérale et réglages que Cooking, Calendar et Notes.",
   admin: "Admin",
-  allVersions: "Toutes les versions",
-  appearance: "Apparence",
-  automatic: "Automatique",
-  cancel: "Annuler",
-  checkForUpdates: "Rechercher des mises à jour",
-  checkingUpdates: "Vérification…",
-  close: "Fermer",
-  copied: "Copié",
-  copy: "Copier",
-  create: "Créer",
-  delete: "Supprimer",
-  deleteAccount: "Supprimer le compte",
   deleteAccountHint: "Vous déconnecte et supprime votre compte. Les articles que vous avez ajoutés restent sur la liste de la maison.",
   deleteUser: "Supprimer l'utilisateur",
   deleteUserConfirm: "Supprimer le compte de {name} ? Ses articles restent sur la liste.",
-  devSignIn: "Connexion de développement",
-  displayName: "Nom affiché",
-  editUser: "Modifier",
-  emailLabel: "E-mail",
-  identityLocked: "Vient de {name} ; un administrateur peut le modifier.",
   keepAwake: "Garder l'écran allumé",
-  languageLabel: "Langue",
-  lastActiveAt: "Actif {when}",
-  lastChecked: "vérifié {when}",
   lastSeen: "vu {when}",
   makeAdmin: "Rendre admin",
-  manageThemes: "Créer et modifier des thèmes",
-  manageThemesHint: "Vos propres thèmes se créent sur prefs.bayfield.dev et apparaissent dans toutes les applications.",
-  nameLabel: "Nom",
   neverSeen: "jamais connecté",
-  newUser: "Nouvel utilisateur",
-  newUserHint: "Il se connecte avec {name} : le compte est associé à la première connexion avec cet e-mail ou ce nom d'utilisateur.",
-  noReleases: "Aucune version publiée pour l'instant.",
   pending: "Jamais connecté",
   pendingHint: "Associé à la première connexion avec cet e-mail ou ce nom d'utilisateur.",
-  preferences: "Préférences",
-  preferencesHint: "Enregistrées sur cet appareil.",
-  prefsApprove: "Validez dans le navigateur qui vient de s'ouvrir, puis revenez ici.",
-  prefsConnect: "Connecter",
-  prefsConnected: "Synchronisé avec prefs.bayfield.dev en tant que {email}.",
-  prefsDisconnect: "Déconnecter",
-  prefsHint: "Suivre ce que vous choisissez dans n'importe quelle application bayfield.dev, ici et sur vos autres appareils.",
-  prefsLabel: "Thème et langue",
-  prefsOffline: "prefs.bayfield.dev est injoignable pour l'instant : les changements seront envoyés plus tard.",
-  prefsTitle: "Partagé avec mes autres applications",
-  profile: "Profil",
-  profileHint: "Votre compte vient de {name}.",
-  releaseNotes: "Notes de version",
   removeAdmin: "Retirer les droits d'admin",
-  save: "Enregistrer",
-  saved: "Enregistré",
-  security: "Sécurité",
-  securityHint: "Vous vous connectez avec {name} : mots de passe et double authentification se gèrent là-bas.",
-  sessions: "Appareils connectés",
-  settings: "Paramètres",
-  shortcuts: "Raccourcis",
-  signInWith: "Se connecter avec {name}",
-  signOutDevice: "Déconnecter",
   signOutEverywhere: "Déconnecter partout",
-  signOutOthers: "Déconnecter tous les autres appareils",
-  sourceCode: "Code source",
-  thisDevice: "Cet appareil",
-  typeToConfirm: "Tapez {word} pour confirmer",
-  upToDate: "Vous êtes à jour.",
-  updateAvailable: "La version {version} est sortie.",
-  updateCheckFailed: "Impossible de vérifier les mises à jour.",
-  updateCheckOff: "La vérification des mises à jour est désactivée sur ce serveur.",
-  updateHowTo: "Récupérez la nouvelle image et redémarrez le conteneur.",
-  updateShort: "Mise à jour",
-  updates: "Mises à jour",
-  userCreated: "Utilisateur créé",
-  username: "Nom d'utilisateur",
-  users: "Utilisateurs",
   usersHint: "Tous ceux qui peuvent se connecter. Les comptes sont créés à la première connexion par l'authentification unique.",
-  version: "Version {version}",
-  whatsNew: "Nouveautés",
   you: "Vous",
-  themeDark: "Sombre",
-  themeLight: "Clair",
-  themeRosepine: "Rosé Pine",
-  themeRosepineDawn: "Rosé Pine Dawn",
-  themeSystem: "Système",
-  search: "Rechercher",
-  toggleSidebar: "Afficher/masquer la barre latérale",
-  signOut: "Se déconnecter",
-  loading: "Chargement…",
-  justNow: "à l'instant",
-  minutesAgo: "il y a {n} min",
-  hoursAgo: "il y a {n} h",
-  daysAgo: "il y a {n} jours",
-  scSidebar: "Afficher/masquer la barre latérale",
-  scClose: "Fermer / annuler",
 };
 
-export type Lang = "en" | "fr";
-export type Translate = (key: StringKey, vars?: Record<string, string | number>) => string;
+/** A string of this app's or a shared one. */
+export type AnyKey = StringKey | UiStringKey;
+export type Translate = SharedTranslate<AnyKey>;
+export type Formats = ReturnType<typeof useSettings>["f"];
 
-export function resolveLang(setting: "auto" | Lang): Lang {
-  if (setting !== "auto") return setting;
-  return navigator.language.toLowerCase().startsWith("fr") ? "fr" : "en";
-}
-
-export function makeT(lang: Lang): Translate {
-  const strings = lang === "fr" ? fr : en;
-  // "{n|personne|personnes}": the singular or plural by the number (French: 0 and 1 are singular).
-  const one = (n: number) => (lang === "fr" ? Math.abs(n) < 2 : n === 1);
-  return (key, vars) =>
-    strings[key]
-      .replace(/\{(\w+)\|([^|}]*)\|([^}]*)\}/g, (_, name: string, singular: string, plural: string) => (one(Number(vars?.[name])) ? singular : plural))
-      .replace(/\{(\w+)\}/g, (_, name: string) => String(vars?.[name] ?? `{${name}}`));
-}
-
-export type Formats = ReturnType<typeof makeFormats>;
-
-export function makeFormats(lang: Lang) {
-  const locale = lang === "fr" ? "fr-FR" : navigator.language.toLowerCase().startsWith("en") ? navigator.language : "en-GB";
-  const number = new Intl.NumberFormat(locale);
-  const decimal = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
-  const mediumDate = new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", year: "numeric" });
-  const mediumDateTime = new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" });
-
-  return {
-    locale,
-    number: (n: number) => number.format(n),
-    decimal: (n: number) => decimal.format(n),
-    /** "45 min", "1 h 30", "2 h". */
-    minutes(m: number): string {
-      if (m < 60) return `${m} min`;
-      const h = Math.floor(m / 60);
-      const rest = m % 60;
-      return rest ? `${h} h ${String(rest).padStart(2, "0")}` : `${h} h`;
-    },
-    mediumDate: (t: string | Date) => mediumDate.format(new Date(t)),
-    mediumDateTime: (t: string | Date) => mediumDateTime.format(new Date(t)),
-    /** "5 min ago", "3 days ago". */
-    relative(t: string | Date, tr: Translate): string {
-      const diff = (Date.now() - new Date(t).getTime()) / 1000;
-      if (diff < 60) return tr("justNow");
-      if (diff < 3600) return tr("minutesAgo", { n: Math.floor(diff / 60) });
-      if (diff < 86400) return tr("hoursAgo", { n: Math.floor(diff / 3600) });
-      if (diff < 30 * 86400) return tr("daysAgo", { n: Math.floor(diff / 86400) });
-      return mediumDate.format(new Date(t));
-    },
-  };
-}
+export const strings = { en, fr };

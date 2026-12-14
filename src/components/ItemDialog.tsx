@@ -1,12 +1,11 @@
 // Editing one item: name, quantity, note, aisle; or removing it.
 
+import { Dialog, Trash } from "@paulbayfield/ui";
 import { useState } from "react";
 import type { Item } from "../lib/api";
 import { useApp } from "../lib/app";
 import { useSettings } from "../lib/settings";
 import { change } from "../lib/store";
-import { Dialog } from "./common";
-import { Trash } from "./icons";
 
 export function ItemDialog({ item, onClose }: { item: Item; onClose: () => void }) {
   const { t } = useSettings();

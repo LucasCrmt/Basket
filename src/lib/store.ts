@@ -141,7 +141,8 @@ function learn(known: Map<string, KnownItem>, listId: string, name: string, cate
 let inflight: Promise<void> | null = null;
 let retryTimer: number | undefined;
 
-const isNetworkError = (e: unknown) => !(e instanceof ApiError);
+/** No answer from the server (offline, or it restarts): ApiError with status 0, or a fetch that failed. */
+const isNetworkError = (e: unknown) => !(e instanceof ApiError) || e.status === 0;
 
 function retrySoon() {
   window.clearTimeout(retryTimer);

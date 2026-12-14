@@ -1,10 +1,9 @@
 // "Install the app": the browser's own prompt where there is one (Chrome, Edge, Android), and how
 // to do it by hand elsewhere (Safari on iPhone: Share → Add to Home Screen).
 
+import { Smartphone, Row } from "@paulbayfield/ui";
 import { useEffect, useState } from "react";
 import { useSettings } from "../../lib/settings";
-import { Smartphone } from "../icons";
-import { Row } from "./common";
 
 interface InstallPrompt extends Event {
   prompt: () => Promise<void>;
