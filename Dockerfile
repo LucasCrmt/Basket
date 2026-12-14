@@ -4,6 +4,8 @@
 
 FROM node:24-alpine AS web
 WORKDIR /app
+# @paulbayfield/ui is installed from its GitHub tag.
+RUN apk add --no-cache git
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY index.html vite.config.ts tsconfig.json tsconfig.node.json ./
